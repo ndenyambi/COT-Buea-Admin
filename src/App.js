@@ -37,7 +37,7 @@ const App = () => {
   const auth = (localStorage.getItem('token')) ? true : false;
   return (
     <div>
-      <Router>
+      <Router basename={process.env.PUBLIC_URL}>
         <Switch>
           <Route exact path="/" component={Home} />
           <Route exact path="/student-info" component={PageOne} />
