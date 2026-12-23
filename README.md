@@ -1,70 +1,100 @@
-# Getting Started with Create React App
+# COT-Buea Admin Dashboard
 
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
+Admin dashboard for the College of Technology, University of Buea (COT Buea) student information system. This is where staff manage faculties, departments, course uploads, and student registration/fee data — the backend-office counterpart to the student-facing [COT-Buea-Client](https://github.com/ndenyambi/COT-Buea-Client) portal.
 
-## Available Scripts
+Part of a three-repo suite, all under [ndenyambi](https://github.com/ndenyambi):
 
-In the project directory, you can run:
+- **[COT-Buea-Server](https://github.com/ndenyambi/COT-Buea-Server)** — Laravel API, the shared backend for both the client portal and this admin app
+- **[COT-Buea-Client](https://github.com/ndenyambi/COT-Buea-Client)** — student-facing registration/results portal
+- **COT-Buea-Admin** (this repo) — staff dashboard
 
-### `npm start`
+## What it does
 
-Runs the app in the development mode.\
-Open [http://localhost:3000](http://localhost:3000) to view it in the browser.
+Staff use this dashboard to:
 
-The page will reload if you make edits.\
-You will also see any lint errors in the console.
+- Manage faculties and departments (`src/components/Admin/Faculty.jsx`)
+- Upload and manage course lists per level/semester (`UploadCourses.jsx`)
+- Review student registration data, course registrations, and final results
+- Handle student accounts, fee payments, and transaction records (`src/components/Account/*`)
+- Export records to Excel (`xlsx` + `Excel.jsx` / `Exports.js`)
+- Manage admin passwords and access
 
-### `npm test`
+The student-facing registration flow (multi-step forms under `src/components/Registration/`) and account area (`src/components/Account/`) live in this same codebase alongside the admin tools — in practice this repo covers both the staff dashboard and parts of the student self-service UI, with `ProtectedRoutes.jsx` gating access by role.
 
-Launches the test runner in the interactive watch mode.\
-See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
+## Tech stack
 
-### `npm run build`
+- **React 17** (Create React App, `react-scripts` 4)
+- **Material-UI** (`@material-ui/core` v4 and `@mui/material` v5 — both present, a holdover from a UI library migration)
+- **React Router v5** for navigation
+- **Axios** for API calls to the COT-Buea-Server Laravel backend
+- **SweetAlert** for confirmation dialogs, **react-loader-spinner** for loading states
+- **xlsx** for exporting tabular data (results, fee records) to Excel
 
-Builds the app for production to the `build` folder.\
-It correctly bundles React in production mode and optimizes the build for the best performance.
+## Architecture
 
-The build is minified and the filenames include the hashes.\
-Your app is ready to be deployed!
+```mermaid
+flowchart LR
+    subgraph Admin["COT-Buea-Admin (this repo)"]
+        A1[Faculty/Department Management]
+        A2[Course Upload]
+        A3[Student Records & Fees]
+        A4[Excel Export]
+    end
 
-See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
+    subgraph Server["COT-Buea-Server (Laravel API)"]
+        S1[Sanctum Auth]
+        S2[Faculties/Departments]
+        S3[Courses]
+        S4[Student Registrations]
+        S5[(MySQL)]
+    end
 
-### `npm run eject`
+    Admin -- "axios + Sanctum CSRF cookie" --> Server
+    S1 --> S5
+    S2 --> S5
+    S3 --> S5
+    S4 --> S5
 
-**Note: this is a one-way operation. Once you `eject`, you can’t go back!**
+    Client["COT-Buea-Client\n(student portal)"] -- shares backend --> Server
+```
 
-If you aren’t satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
+Authentication goes through Laravel Sanctum's CSRF-cookie flow — the frontend first hits `/sanctum/csrf-cookie` on the server, then authenticates, which is why `axios.defaults.withCredentials` shows up in the admin components talking to the API.
 
-Instead, it will copy all the configuration files and the transitive dependencies (webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you’re on your own.
+## Local setup
 
-You don’t have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn’t feel obligated to use this feature. However we understand that this tool wouldn’t be useful if you couldn’t customize it when you are ready for it.
+```bash
+git clone https://github.com/ndenyambi/COT-Buea-Admin.git
+cd COT-Buea-Admin
+npm install
+npm start
+```
 
-## Learn More
+Runs on `http://localhost:3000`. You'll need [COT-Buea-Server](https://github.com/ndenyambi/COT-Buea-Server) running locally (by default expected at `http://localhost:8000`) for the dashboard to actually load data — see that repo's README for backend setup.
 
-You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
+## Environment variables
 
-To learn React, check out the [React documentation](https://reactjs.org/).
+This app was built as a straight Create React App project without a `.env`-driven config layer — API URLs are set directly in the axios calls inside each component (mostly pointed at `localhost:8000`). If you're adapting this for your own deployment, the practical move is to introduce a `REACT_APP_API_URL` variable and swap the hardcoded URLs for `process.env.REACT_APP_API_URL`, e.g.:
 
-### Code Splitting
+```
+REACT_APP_API_URL=https://your-cot-buea-server.example.com
+```
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/code-splitting](https://facebook.github.io/create-react-app/docs/code-splitting)
+## Deployment
 
-### Analyzing the Bundle Size
+This is a static React build once bundled (`npm run build`), so it can be hosted for free on Vercel or Netlify — but it's only useful once pointed at a running instance of COT-Buea-Server, since every admin feature depends on that API.
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size](https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size)
+**Deploying to Vercel (free tier):**
 
-### Making a Progressive Web App
+1. Push the repo to GitHub (already done).
+2. Go to [vercel.com/new](https://vercel.com/new), import `ndenyambi/COT-Buea-Admin`.
+3. Framework preset: Create React App (auto-detected).
+4. Add an environment variable for the API URL if you've made the change described above (`REACT_APP_API_URL`).
+5. Deploy — Vercel builds with `npm run build` and serves the `build/` folder.
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app](https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app)
+**Deploying to Netlify (free tier):** same flow — import the repo, build command `npm run build`, publish directory `build`.
 
-### Advanced Configuration
+Either way, COT-Buea-Server needs to be reachable at the URL you configure (see that repo's deployment guide for hosting the Laravel API on Railway or Render free tier).
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/advanced-configuration](https://facebook.github.io/create-react-app/docs/advanced-configuration)
+---
 
-### Deployment
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/deployment](https://facebook.github.io/create-react-app/docs/deployment)
-
-### `npm run build` fails to minify
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify](https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify)
+Developed by [Nfor Nde Nyambi](https://nde.ndetek.com)
